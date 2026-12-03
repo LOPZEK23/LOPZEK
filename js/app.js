@@ -125,7 +125,11 @@ function mapMatchPlayerStat(row) {
         position: row.position == null
             ? null
             : Number(row.position),
+
         kills: Number(row.kills || 0),
+        revivesHelped: Number(row.revives_helped || 0),
+        resurrections: Number(row.resurrections || 0),
+        headshotRate: Number(row.headshot_rate || 0),
         damage: Number(row.damage || 0),
         assists: Number(row.assists || 0),
         knockdowns: Number(row.knockdowns || 0),
@@ -4638,16 +4642,29 @@ const totals = playerStats.reduce(
         damage: sum.damage + stat.damage,
         assists: sum.assists + stat.assists,
         knockdowns: sum.knockdowns + stat.knockdowns,
-        deaths: sum.deaths + stat.deaths
+        deaths: sum.deaths + stat.deaths,
+        revivesHelped: sum.revivesHelped + stat.revivesHelped,
+        resurrections: sum.resurrections + stat.resurrections
     }),
+
     {
         kills: 0,
         damage: 0,
         assists: 0,
         knockdowns: 0,
-        deaths: 0
+        deaths: 0,
+        revivesHelped: 0,
+        resurrections: 0
     }
 );
+
+const headshotRate = totals.kills > 0
+    ? playerStats.reduce(
+        (sum, stat) =>
+            sum + (stat.kills * stat.headshotRate),
+        0
+    ) / totals.kills
+    : 0;
 
 const totalMatches = matchKeys.size;
 
@@ -4863,6 +4880,9 @@ const averageDamage = totalMatches > 0
 setText("playerProfileMatches", String(totalMatches), "0");
 setText("playerProfileKills", totals.kills.toLocaleString("es-CO"), "0");
 setText("playerProfileDamage", totals.damage.toLocaleString("es-CO"), "0");
+setText("playerProfileRevivesHelped", String(totals.revivesHelped), "0");
+setText("playerProfileResurrections", String(totals.resurrections), "0");
+setText("playerProfileHeadshotRate", `${headshotRate.toFixed(2)}%`, "0.00%");
 setText("playerProfileKD", kd, "0.00");
 setText("playerProfileAverageKills", averageKills, "0.00");
 setText("playerProfileAverageDamage", averageDamage, "0");
@@ -5560,10 +5580,10 @@ function initMatchStatsModule() {
                     </label>
 
                     <label>
-                        Daño
+                        Muertes
                         <input
                             type="number"
-                            data-stat="damage"
+                            data-stat="deaths"
                             min="0"
                             step="1"
                             value="0"
@@ -5584,6 +5604,18 @@ function initMatchStatsModule() {
                     </label>
 
                     <label>
+                        Daño
+                        <input
+                            type="number"
+                            data-stat="damage"
+                            min="0"
+                            step="1"
+                            value="0"
+                            required
+                        >
+                    </label>
+
+                    <label>
                         Derribos
                         <input
                             type="number"
@@ -5596,18 +5628,39 @@ function initMatchStatsModule() {
                     </label>
 
                     <label>
-                        Muertes
+                        Ayudar a levantarse
                         <input
                             type="number"
-                            data-stat="deaths"
+                            data-stat="revives_helped"
                             min="0"
                             step="1"
                             value="0"
-                            required
                         >
                     </label>
 
-                    
+                    <label>
+                        Resurrección
+                        <input
+                            type="number"
+                            data-stat="resurrections"
+                            min="0"
+                            step="1"
+                            value="0"
+                        >
+                    </label>
+
+                    <label>
+                        Tasa de disparos a la cabeza (%)
+                        <input
+                            type="number"
+                            data-stat="headshot_rate"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value="0"
+                        > 
+                    </label>
+
                     <label>
                         Estrategia (1–10)
                         <input
@@ -5707,13 +5760,36 @@ function initMatchStatsModule() {
                 player_id: playerId
             };
 
+const headshotInput = row.querySelector(
+    '[data-stat="headshot_rate"]'
+);
+
+const headshotRate = Number(headshotInput.value);
+
+if (
+    headshotInput.value.trim() === "" ||
+    !Number.isFinite(headshotRate) ||
+    headshotRate < 0 ||
+    headshotRate > 100
+) {
+    message.textContent =
+        "La tasa de disparos a la cabeza debe estar entre 0 y 100.";
+    headshotInput.focus();
+    return;
+}
+
+record.headshot_rate = headshotRate;
+
             for (const field of [
                 "kills",
+                "revives_helped",
+                "resurrections",
                 "damage",
                 "assists",
                 "knockdowns",
                 "deaths"
             ]) {
+
                 const input = row.querySelector(
                     `[data-stat="${field}"]`
                 );
